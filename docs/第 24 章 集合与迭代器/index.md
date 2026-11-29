@@ -5,3 +5,50 @@ Rust的标准库包括许多非常有用的数据结构，称为集合（collect
 Rust 程序中经常使用的三种集合： String、Vec、HashMap。
 
 要了解标准库提供的其他类型的集合，请[参阅文档](https://doc.rust-lang.org/std/collections/index.html)。
+
+## 先做一道题：帮小明找玩具
+
+小明有一大堆玩具，想收拾好，以后好找。他会问三种问题，每种问题适合一种“盒子”：
+
+| 小明想做的事 | 生活里的样子 | 该用的集合 | 去哪里学 |
+| --- | --- | --- | --- |
+| 按**放进去的顺序**一个个看 | 一排编了号的格子 | `Vec` | [24.1.1](./24.1%20集合.md#_24-1-1-vec) |
+| 排队，**先来的先走** | 滑滑梯前的队伍 | `VecDeque` | [24.1.2](./24.1%20集合.md#_24-1-2-vecdeque) |
+| 说出**名字**马上找到 | 贴了名字标签的抽屉 | `HashMap` | [24.1.3](./24.1%20集合.md#_24-1-3-hashmap) |
+| 只想知道**有没有**，不要重复 | 集邮册：同一张只贴一次 | `HashSet` | [24.1.3](./24.1%20集合.md#_24-1-3-hashmap) |
+| 按名字找，还要**从小到大排好** | 按拼音排好的字典 | `BTreeMap` / `BTreeSet` | [24.1.4](./24.1%20集合.md#_24-1-4-btreemap) |
+
+```mermaid
+flowchart TD
+    Q["我要放很多东西"] --> A{"要按名字（键）找吗？"}
+    A -->|"不用，按顺序就行"| B{"会从队伍两头进出吗？"}
+    B -->|不会| V["Vec"]
+    B -->|会| D["VecDeque"]
+    A -->|要| C{"需要排好序吗？"}
+    C -->|不需要| H["HashMap / HashSet"]
+    C -->|需要| T["BTreeMap / BTreeSet"]
+```
+
+图的文字版：不按名字找就用 `Vec`（两头进出用 `VecDeque`）；按名字找用 `HashMap`；还想自动排好序就用 `BTreeMap`。只关心“有没有”时把 Map 换成 Set。
+
+下面 12 行把三种问法放在一起，可以直接运行：
+
+```rust
+use std::collections::{HashMap, HashSet};
+
+fn main() {
+    // 1. 按顺序：Vec
+    let toys = vec!["小熊", "积木", "小熊", "火车"];
+    assert_eq!(toys[1], "积木");
+
+    // 2. 按名字找：HashMap（名字 → 放在第几层）
+    let shelf = HashMap::from([("小熊", 1), ("积木", 2), ("火车", 3)]);
+    assert_eq!(shelf.get("火车"), Some(&3));
+
+    // 3. 去重：HashSet（两只小熊只算一种）
+    let kinds: HashSet<_> = toys.iter().collect();
+    assert_eq!(kinds.len(), 3);
+}
+```
+
+学会选盒子以后，[24.2](./24.2%20迭代器.md) 再教怎么“一个一个把东西拿出来看”——这就是迭代器。
