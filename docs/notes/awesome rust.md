@@ -1,3 +1,49 @@
+# awesome rust
+
+::: warning 先读这一段
+- 这一页列的**全部是第三方项目**，不属于 Rust 语言或标准库。它们有的很活跃，有的可能已经停止维护——本页**没有逐个核对当前状态**，被列出来不代表推荐。
+- 与之相对，**标准库和语言本身的稳定 API** 受 Rust 的稳定性承诺保护：今天能编译的代码，以后的稳定版也能编译。能用标准库解决的问题，初学时优先用标准库。
+:::
+
+## 怎样判断一个 crate 还能不能用
+
+```mermaid
+flowchart TD
+    find["想用某个 crate"] --> a{"crates.io 上最近一次发布<br/>是什么时候？"}
+    a -->|"近一两年内"| b{"文档（docs.rs）齐全，<br/>有示例吗？"}
+    a -->|"很久以前"| old["先看仓库说明：<br/>是已经完成、还是不再维护？"]
+    b -->|"是"| c{"仓库里的问题有人回应吗？<br/>有没有标注 deprecated / archived？"}
+    b -->|"否"| risky["学习可以，正式项目要谨慎"]
+    c -->|"正常"| ok["可以试用：先写个小例子"]
+    c -->|"已归档或弃用"| alt["按说明找替代品"]
+    old --> alt
+```
+
+| 看什么 | 在哪里看 |
+| --- | --- |
+| 最近发布日期、下载量 | [crates.io](https://crates.io/) 上该 crate 的页面 |
+| 文档和示例 | [docs.rs](https://docs.rs/) |
+| 是否已归档、是否有安全公告 | 项目仓库；[RustSec 公告库](https://rustsec.org/) |
+| 需要的最低 Rust 版本（MSRV） | `Cargo.toml` 里的 `rust-version`（见 [32.2](../第%2032%20章%20项目和模块（第五部分%20实用设施）/32.2%20项目配置.md)） |
+
+## 按需求找
+
+| 我想做…… | 先看标准库有没有 | 再看本页哪一节 |
+| --- | --- | --- |
+| 命令行程序 | `std::env::args`、`std::process::ExitCode` | 命令行、终端 |
+| 读写 JSON 等格式 | 标准库没有 | 序列化、json |
+| 多线程 | `std::thread`、`std::sync`、`std::sync::mpsc` | 多线程、并发 |
+| 异步（网络服务） | 语言有 `async`/`await`，但标准库**不带运行时** | 异步、Rust Backend frameworks |
+| 网页前端 / WebAssembly | 标准库没有 | Rust frontend frameworks、Wasm |
+| 桌面界面 | 标准库没有 | GUI |
+| 数据库 | 标准库没有 | ORM |
+| 测试 | 内置 `#[test]`（见 [35.2](../第%2035%20章%20文档和测试/35.2%20测试.md)） | 测试 |
+| 和其他语言互通 | `extern "C"`（见[第 34 章](../第%2034%20章%20FFI/index.md)） | 与其他语言、node |
+
+更完整、持续更新的清单见社区维护的 [awesome-rust](https://github.com/rust-unofficial/awesome-rust)。
+
+## 清单
+
 Rust 生态系统由许多库和工具组成，可用于构建各种应用程序。其中一些库包括：
 
 ## Rust frontend frameworks
