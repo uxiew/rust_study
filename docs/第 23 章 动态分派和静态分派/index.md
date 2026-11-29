@@ -1,5 +1,69 @@
 # 第 23 章 动态分派和静态分派
 
+::: tip 一句话结论
+学校要开联欢会，节目单上写“下一个节目：唱歌”。**现在就知道是谁唱**（节目单上印了名字），叫静态分派；**活动开始、人走上台才知道是谁唱**，叫动态分派。
+:::
+
+```rust
+trait Sing {
+    fn sing(&self) -> String;
+}
+
+struct Cat;
+struct Bird;
+
+impl Sing for Cat {
+    fn sing(&self) -> String { "喵～".into() }
+}
+impl Sing for Bird {
+    fn sing(&self) -> String { "啾啾".into() }
+}
+
+// 静态：编译时就为 Cat、Bird 各印一份节目单
+fn show_static(s: &impl Sing) {
+    println!("{}", s.sing());
+}
+
+// 动态：只印一份，上台时看是谁
+fn show_dynamic(s: &dyn Sing) {
+    println!("{}", s.sing());
+}
+
+fn main() {
+    show_static(&Cat);
+    show_static(&Bird);
+
+    let singers: Vec<Box<dyn Sing>> = vec![Box::new(Cat), Box::new(Bird)];
+    for s in &singers {
+        show_dynamic(s.as_ref());
+    }
+}
+```
+
+```mermaid
+flowchart TD
+    subgraph S["静态分派：impl Sing / T: Sing"]
+        S0["编译时"] --> S1["show_static::&lt;Cat&gt; 直接调用 Cat::sing"]
+        S0 --> S2["show_static::&lt;Bird&gt; 直接调用 Bird::sing"]
+    end
+    subgraph D["动态分派：dyn Sing"]
+        D0["运行时"] --> D1["看这个对象带的“能力表”"]
+        D1 --> D2["表里写着 Cat::sing 就调 Cat 的<br/>写着 Bird::sing 就调 Bird 的"]
+    end
+```
+
+| | 静态分派 | 动态分派 |
+| --- | --- | --- |
+| 什么时候决定调用谁 | 编译时 | 运行时 |
+| 写法 | `impl Trait`、`T: Trait` | `&dyn Trait`、`Box<dyn Trait>` |
+| 能把不同类型放进同一个 `Vec` 吗 | 不能 | 能 |
+| 代价 | 每种类型生成一份代码，程序可能变大 | 每次调用多查一次表，通常无法内联 |
+
+本章各节：[23.1](./23.1%20trait%20object.md) 讲 `dyn Trait` 是什么；[23.2](./23.2%20object%20safe.md) 讲哪些 trait 能做成 `dyn`；[23.3](./23.3%20impl%20trait.md) 讲 `impl Trait`。
+
+下面是原书的讲解。
+
+
 Rust 可以同时支持“静态分派”（static dispatch）和“动态分派”（dynamic dispatch）。
 
 所谓“静态分派”，是指具体调用哪个函数，在编译阶段就确定下来了。Rust 中的“静态分派”靠泛型以及 impl trait 来完成。对于不同的泛型类型参数，编译器会生成不同版本的函数，在编译阶段就确定好了应该调用哪个函数。
@@ -126,3 +190,14 @@ fn main() {
     assert_eq!(birds.map(dynamic_sound), ["鸭", "天鹅"]);
 }
 ```
+
+## 怎么选
+
+```mermaid
+flowchart TD
+    Q1{"需要把不同的具体类型<br/>放进同一个集合，或运行时才决定用哪个？"} -->|是| Dyn["用 dyn Trait<br/>Box&lt;dyn Trait&gt; / &amp;dyn Trait"]
+    Q1 -->|否| Q2{"这个 trait 满足 dyn 兼容吗？<br/>（见 23.2）"}
+    Q2 -->|无所谓| Static["默认用泛型或 impl Trait<br/>没有查表开销"]
+```
+
+拿不准时先用泛型或 `impl Trait`；遇到“要装进同一个 `Vec`”“要在运行时换实现”“想减少生成的代码量”时，再换成 `dyn Trait`。
