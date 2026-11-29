@@ -1,5 +1,30 @@
 # Marker Trait 与 Auto Trait
 
+::: tip 一句话结论
+标记 trait 像贴在行李箱上的**标签**：“可托运”“易碎”。标签本身什么也不做，但机场（编译器）会看着标签决定这件行李能去哪里。**自动 trait** 则是一种会“自己贴上去”的标签：箱子里每样东西都可托运，整个箱子就自动算可托运。
+:::
+
+先分清两个容易混在一起的词：
+
+| | 标记 trait（marker trait） | 自动 trait（auto trait） |
+| --- | --- | --- |
+| 含义 | 没有任何方法、只表示“具有某种性质”的 trait | 编译器会根据字段**自动判断是否实现**的 trait |
+| 谁来实现 | 你手写 `impl`，或 `#[derive]` | 编译器自动推导；也可以选择退出 |
+| 标准库里的例子 | `Copy`、`Eq`、`Sized`（编译器内建） | `Send`、`Sync`、`Unpin`、`UnwindSafe`、`RefUnwindSafe` |
+| 能自己定义吗 | 能，稳定版就行：`trait Tag {}` | **不能**。定义新的自动 trait 是 Nightly 的实验特性，本书不启用 |
+
+两者是交叉的关系：`Send`、`Sync` **既是**标记 trait **又是**自动 trait；`Copy` 是标记 trait 但不是自动 trait。
+
+```mermaid
+flowchart TD
+    q1{"这个 trait 有方法吗？"}
+    q1 -->|"有"| normal["普通 trait<br/>如 Display、Iterator"]
+    q1 -->|"没有"| marker["标记 trait"]
+    marker --> q2{"编译器会按字段<br/>自动实现它吗？"}
+    q2 -->|"会"| auto["自动 trait<br/>Send、Sync、Unpin……"]
+    q2 -->|"不会，要手写或 derive"| plain["普通的标记 trait<br/>Copy、Eq、你自己写的空 trait"]
+```
+
 在 Rust 的世界里，Trait 通常用来定义类型可以执行的**行为**（比如 `Display` Trait 定义了如何打印）。但有一类特殊的 Trait，它们内部没有任何方法，它们的存在不是为了定义行为，而是为了给类型贴上一个“标签”，表明这个类型具有某种**属性**。这就是 **标记 Trait (Marker Trait)**。
 
 这篇文章将带你深入理解标记 Trait 和与之密切相关的自动 Trait (Auto Trait)，它们是 Rust 安全性和并发能力的重要基石。
@@ -14,6 +39,33 @@ trait MyMarkerTrait {}
 ```
 
 它的作用就像护照上的签证或产品上的“合格”标签。一个类型实现了这个 Trait，并不意味着它能“做”什么新事情，而是意味着它“是”什么，或者说它满足了某种特定的条件或属性。
+
+自己定义的标记 trait 是完全稳定的普通功能。下面用一个空 trait 给“可以安全打印到日志里”的类型贴标签：
+
+```rust
+trait SafeToLog {}
+
+struct UserName(String);
+struct Password(String);
+
+impl SafeToLog for UserName {} // 只给用户名贴标签，密码不贴
+
+fn log<T: SafeToLog + std::fmt::Debug>(value: &T) {
+    println!("日志：{value:?}");
+}
+
+impl std::fmt::Debug for UserName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "用户 {}", self.0)
+    }
+}
+
+fn main() {
+    log(&UserName("ferris".into()));
+    let _secret = Password("hunter2".into());
+    // log(&_secret); // 编译错误：Password 没有 SafeToLog 标签
+}
+```
 
 这种模式即便没有编译器的特殊支持也很有用。一个常见的例子是 [**"Sealed Trait"** 模式](https://rust-lang.github.io/api-guidelines/future-proofing.html)，库的作者可以通过定义一个私有的标记 Trait，并要求公共 Trait 也必须实现这个私有 Trait，来防止库外部的用户为这个公共 Trait 实现自己的类型。
 
@@ -62,6 +114,21 @@ struct NotThreadSafe {
 // 因此，NotThreadSafe 也不会自动实现 Send 和 Sync
 ```
 
+把一个不是 `Send` 的值送进新线程，编译器会当场拦下，报 E0277（`Rc<i32>` cannot be sent between threads safely）：
+
+```rust,compile_fail,no_run
+use std::rc::Rc;
+
+fn main() {
+    let shared = Rc::new(5);
+    std::thread::spawn(move || {
+        println!("{shared}"); // 错误：Rc<i32> 不是 Send
+    });
+}
+```
+
+把 `Rc` 换成 `Arc`（原子引用计数）就能通过，因为 `Arc<i32>` 是 `Send` 的。
+
 在极少数情况下，你可能需要手动告诉编译器，你的类型（即使它内部的字段都是 `Send`/`Sync`）由于某些逻辑原因，不应该是线程安全的。这时你可以使用负向实现（Negative Impl）：
 
 ```rust
@@ -75,6 +142,12 @@ struct MySpecialType<T> {
 // 即使 MySpecialType 的字段都是 Send，我们也可以手动选择退出
 // impl !Send for MySpecialType {} // 注意：这目前是不稳定语法
 ```
+
+::: warning 稳定版的做法
+`impl !Send for …`（负向实现）和 `auto trait` 定义都还是 Nightly 的实验特性，本书不启用它们。在稳定版上想让类型**不是** `Send`/`Sync`，就像上面那样放一个本身不是 `Send`/`Sync` 的零大小字段，例如 `PhantomData<*const ()>`；自动推导会替你得出“不是”的结论。
+
+反过来，想让含有原始指针的类型**成为** `Send`，要写 `unsafe impl Send for MyType {}`。这是一句需要你自己负责的保证：编译器不再检查，线程安全由你证明。
+:::
 
 ### 2.2. 有条件的标记 Trait - `Copy`
 
